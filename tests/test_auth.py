@@ -8,19 +8,27 @@ from app import create_app
 class FakeAuth:
     def __init__(self):
         self.current_session = None
+        self.current_user_id = None
         self.signed_out = False
         self.sign_out_options = None
 
     def sign_up(self, credentials):
-        return SimpleNamespace(user=SimpleNamespace(id="user-123", email=credentials["email"]), session=None)
+        user_id = f"user-{credentials['email'].lower()}"
+        return SimpleNamespace(user=SimpleNamespace(id=user_id, email=credentials["email"]), session=None)
 
     def sign_in_with_password(self, credentials):
-        auth_session = SimpleNamespace(access_token="access-token", refresh_token="refresh-token")
-        user = SimpleNamespace(id="user-123", email=credentials["email"])
+        user_id = f"user-{credentials['email'].lower()}"
+        auth_session = SimpleNamespace(
+            access_token=f"access-token:{user_id}",
+            refresh_token=f"refresh-token:{user_id}",
+        )
+        user = SimpleNamespace(id=user_id, email=credentials["email"])
         self.current_session = auth_session
+        self.current_user_id = user_id
         return SimpleNamespace(session=auth_session, user=user)
 
     def set_session(self, access_token, refresh_token):
+        self.current_user_id = access_token.partition(":")[2].removeprefix("user-")
         self.current_session = SimpleNamespace(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -74,6 +82,7 @@ class FakeQuery:
         if self.operation == "insert":
             wish = {
                 "id": len(self.client.wishes) + 1,
+                "user_id": self.client.auth.current_user_id,
                 "currency": "EUR",
                 "status": "wanted",
                 **self.values,
@@ -84,22 +93,27 @@ class FakeQuery:
         rows = [
             wish
             for wish in self.client.wishes
-            if all(wish.get(key) == value for key, value in self.filters.items())
+            if wish.get("user_id") == self.client.auth.current_user_id
+            and all(wish.get(key) == value for key, value in self.filters.items())
         ]
         if self.operation == "update":
             for wish in rows:
                 wish.update(self.values)
         elif self.operation == "delete":
-            self.client.wishes = [wish for wish in self.client.wishes if wish not in rows]
+            self.client.wishes[:] = [wish for wish in self.client.wishes if wish not in rows]
         if self.single:
             return SimpleNamespace(data=rows[0] if rows else None)
         return SimpleNamespace(data=[{"id": wish["id"]} for wish in rows] if self.operation != "select" else rows)
 
 
 class FakeClient:
-    def __init__(self):
+    def __init__(self, database=None):
         self.auth = FakeAuth()
-        self.wishes = []
+        self.database = database if database is not None else {"wishes": []}
+
+    @property
+    def wishes(self):
+        return self.database["wishes"]
 
     def table(self, _table_name):
         return FakeQuery(self)
@@ -107,7 +121,7 @@ class FakeClient:
 
 @pytest.fixture
 def app(tmp_path):
-    fake_client = FakeClient()
+    fake_database = {"wishes": []}
     return create_app(
         {
             "TESTING": True,
@@ -117,7 +131,7 @@ def app(tmp_path):
             "SUPABASE_PUBLISHABLE_KEY": "test-publishable-key",
             "SESSION_FILE_DIR": str(tmp_path / "sessions"),
             "WTF_CSRF_ENABLED": False,
-            "SUPABASE_CLIENT_FACTORY": lambda _url, _key: fake_client,
+            "SUPABASE_CLIENT_FACTORY": lambda _url, _key: FakeClient(fake_database),
         }
     )
 
@@ -206,6 +220,206 @@ def test_user_can_add_and_mark_a_wish_as_bought(app):
     assert bought_response.status_code == 302
     assert b"Wireless headphones" not in client.get("/wishes").data
 
+
+
+def create_authenticated_client(app, email="person@example.com"):
+    client = app.test_client()
+    response = client.post(
+        "/login",
+        data={"email": email, "password": "safe-password"},
+    )
+    assert response.status_code == 302
+    return client
+
+
+def add_test_wish(client, name="Desk lamp"):
+    response = client.post(
+        "/wishes",
+        data={"name": name, "price": "20.00", "priority": "2"},
+    )
+    assert response.status_code == 302
+
+
+def test_user_can_edit_wish_and_refresh_asin(app):
+    client = create_authenticated_client(app)
+    add_test_wish(client, "Old headphones")
+
+    response = client.post(
+        "/wishes/1/edit",
+        data={
+            "name": "Noise cancelling headphones",
+            "price": "129.95",
+            "priority": "1",
+            "url": "https://www.amazon.es/dp/B012345678",
+            "notes": "Wait for a sale",
+        },
+    )
+
+    wish = app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0]
+    assert response.status_code == 302
+    assert wish["name"] == "Noise cancelling headphones"
+    assert wish["price_cents"] == 12995
+    assert wish["priority"] == 1
+    assert wish["url"] == "https://www.amazon.es/dp/B012345678"
+    assert wish["asin"] == "B012345678"
+    assert wish["notes"] == "Wait for a sale"
+    assert b"Product updated." in client.get("/wishes").data
+
+
+def test_editing_wish_can_clear_optional_fields(app):
+    client = create_authenticated_client(app)
+    client.post(
+        "/wishes",
+        data={
+            "name": "Old headphones",
+            "price": "20.00",
+            "priority": "2",
+            "url": "https://www.amazon.es/dp/B012345678",
+            "notes": "Remove these details",
+        },
+    )
+
+    response = client.post(
+        "/wishes/1/edit",
+        data={"name": "Headphones", "price": "20.00", "priority": "2", "url": "", "notes": ""},
+    )
+
+    wish = app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0]
+    assert response.status_code == 302
+    assert wish["url"] is None
+    assert wish["asin"] is None
+    assert wish["notes"] is None
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("name", ""),
+        ("name", "x" * 201),
+        ("price", "-0.01"),
+        ("price", "12.345"),
+        ("price", "NaN"),
+        ("price", "Infinity"),
+        ("price", "1e1000"),
+        ("price", "21474836.48"),
+        ("price", "21474836.48"),
+        ("priority", "0"),
+        ("priority", "4"),
+        ("priority", "not-a-number"),
+        ("url", "http://www.amazon.es/dp/B012345678"),
+        ("url", "https://amazon.es.attacker.test/dp/B012345678"),
+        ("url", "https://user:pass@www.amazon.es/dp/B012345678"),
+        ("url", "javascript:alert(1)"),
+        ("notes", "x" * 2001),
+    ],
+)
+def test_edit_rejects_invalid_values_without_changing_the_wish(app, field, invalid_value):
+    client = create_authenticated_client(app)
+    add_test_wish(client, "Original item")
+    before = app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0].copy()
+    data = {
+        "name": "Updated item",
+        "price": "30.00",
+        "priority": "1",
+        "url": "https://www.amazon.es/dp/B012345678",
+        "notes": "Valid notes",
+    }
+    data[field] = invalid_value
+
+    response = client.post("/wishes/1/edit", data=data)
+
+    after = app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0]
+    assert response.status_code == 302
+    assert after == before
+
+
+def test_editing_requires_login(app):
+    response = app.test_client().post(
+        "/wishes/1/edit",
+        data={"name": "Updated item", "price": "1.00", "priority": "1"},
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")
+
+
+def test_user_cannot_edit_or_delete_another_users_wish(app):
+    alice = create_authenticated_client(app, "alice@example.com")
+    add_test_wish(alice, "Alice private item")
+    bob = create_authenticated_client(app, "bob@example.com")
+
+    assert b"Alice private item" not in bob.get("/wishes").data
+    edit_response = bob.post(
+        "/wishes/1/edit",
+        data={"name": "Stolen item", "price": "1.00", "priority": "1"},
+    )
+    delete_response = bob.post("/wishes/1/delete")
+
+    assert edit_response.status_code == 404
+    assert delete_response.status_code == 404
+    assert b"Alice private item" in alice.get("/wishes").data
+    assert app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0]["name"] == "Alice private item"
+
+
+def test_wish_in_a_non_wanted_state_cannot_be_edited(app):
+    client = create_authenticated_client(app)
+    add_test_wish(client, "Purchased item")
+    client.post("/wishes/1/bought")
+
+    response = client.post(
+        "/wishes/1/edit",
+        data={"name": "Changed item", "price": "5.00", "priority": "1"},
+    )
+
+    assert response.status_code == 404
+    assert app.config["SUPABASE_CLIENT_FACTORY"]("", "").wishes[0]["name"] == "Purchased item"
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected_text"),
+    [
+        ("es", "Guardar cambios"),
+        ("fr", "Enregistrer les modifications"),
+        ("de", "Änderungen speichern"),
+        ("en", "Save changes"),
+    ],
+)
+def test_edit_controls_are_translated(app, locale, expected_text):
+    client = create_authenticated_client(app)
+    add_test_wish(client)
+    client.post("/language", data={"locale": locale, "next": "/wishes"})
+
+    response = client.get("/wishes")
+
+    assert response.status_code == 200
+    assert expected_text.encode() in response.data
+
+
+def test_edit_post_requires_csrf_token(tmp_path):
+    app = create_app(
+        {
+            "TESTING": True,
+            "APP_ENV": "test",
+            "SECRET_KEY": "test-secret-key-that-is-long-enough",
+            "SUPABASE_URL": "https://example.supabase.co",
+            "SUPABASE_PUBLISHABLE_KEY": "test-publishable-key",
+            "SESSION_FILE_DIR": str(tmp_path / "sessions"),
+            "WTF_CSRF_ENABLED": True,
+            "SUPABASE_CLIENT_FACTORY": lambda _url, _key: FakeClient(),
+        }
+    )
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = "user-person@example.com"
+        session["access_token"] = "access-token:user-person@example.com"
+        session["refresh_token"] = "refresh-token:user-person@example.com"
+
+    response = client.post(
+        "/wishes/1/edit",
+        data={"name": "Changed item", "price": "5.00", "priority": "1"},
+    )
+
+    assert response.status_code == 400
 
 def test_user_can_remove_a_wish(app):
     client = app.test_client()
