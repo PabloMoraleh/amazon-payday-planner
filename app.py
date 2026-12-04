@@ -1,7 +1,7 @@
 import os
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -28,15 +28,18 @@ from redis import Redis
 from supabase import Client, create_client
 
 from push_endpoints import is_supported_push_endpoint as _is_supported_push_endpoint
+from budget import MAX_AMOUNT_CENTS, build_spending_plan
 
 from db import (
     add_wish,
     delete_push_subscriptions,
     delete_wish,
+    get_budget,
     get_notification_preferences,
     get_wish,
     list_wishes,
     mark_as_bought,
+    save_budget,
     save_notification_preferences,
     save_push_subscription,
     update_wish,
@@ -46,6 +49,10 @@ from db import (
 csrf = CSRFProtect()
 babel = Babel()
 SUPPORTED_LOCALES = ("en", "es", "fr", "de")
+
+
+def _is_valid_budget_month(value):
+    return bool(re.fullmatch(r"[1-9]\d{3}-(?:0[1-9]|1[0-2])", value))
 
 
 def select_locale():
@@ -218,13 +225,66 @@ def create_app(test_config=None):
                 "timezone": "UTC",
                 "locale": get_locale().language,
             }
+        selected_month = request.args.get(
+            "month", datetime.now().astimezone().strftime("%Y-%m")
+        )
+        if not _is_valid_budget_month(selected_month):
+            abort(400)
+        try:
+            budget = get_budget(g.supabase, g.current_user_id, selected_month)
+        except Exception:
+            current_app.logger.exception("Could not load the current user's budget")
+            abort(503)
+        spending_plan = (
+            build_spending_plan(wishes, int(budget["amount_cents"]))
+            if budget
+            else None
+        )
         return render_template(
             "wishes.html",
             wishes=wishes,
+            budget=budget,
+            selected_month=selected_month,
+            spending_plan=spending_plan,
             user_email=session.get("user_email", ""),
             notification_preferences=notification_preferences,
             vapid_public_key=current_app.config.get("VAPID_PUBLIC_KEY", ""),
         )
+
+    @app.post("/budget")
+    @login_required
+    def save_monthly_budget():
+        month = request.form.get("month", "").strip()
+        amount_text = request.form.get("amount", "").strip().replace(",", ".")
+
+        if not _is_valid_budget_month(month):
+            flash(_("Choose a valid month."), "error")
+            return redirect(url_for("wishes"))
+
+        try:
+            amount = Decimal(amount_text)
+            amount_cents = int(amount * 100)
+        except (InvalidOperation, ValueError, OverflowError):
+            flash(_("Enter a valid monthly budget."), "error")
+            return redirect(url_for("wishes", month=month))
+
+        if (
+            not amount.is_finite()
+            or amount < 0
+            or amount * 100 != amount_cents
+            or amount_cents > MAX_AMOUNT_CENTS
+        ):
+            flash(_("Enter a valid monthly budget."), "error")
+            return redirect(url_for("wishes", month=month))
+
+        try:
+            save_budget(g.supabase, g.current_user_id, month, amount_cents)
+        except Exception:
+            current_app.logger.exception("Could not save the current user's budget")
+            abort(503)
+
+        flash(_("Monthly budget saved."), "success")
+        return redirect(url_for("wishes", month=month))
 
     @app.get("/notifications/public-key")
     @login_required
