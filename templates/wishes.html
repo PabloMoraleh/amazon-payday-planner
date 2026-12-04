@@ -411,6 +411,34 @@
             color: #0f1111 !important;
         }
 
+        .budget-summary {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #d5d9d9;
+        }
+
+        .budget-summary h3 {
+            margin: 18px 0 8px;
+            font-size: 16px;
+        }
+
+        .budget-summary p {
+            margin: 8px 0;
+        }
+
+        .budget-list {
+            display: grid;
+            gap: 8px;
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .budget-list li {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
         .empty-state {
             padding: 32px;
             border: 1px solid #d5d9d9;
@@ -536,6 +564,55 @@
                     aria-label="{{ _('Search your wishlist') }}">
                 <span class="search-label">{{ _('Search') }}</span>
             </label>
+        </section>
+
+        <section class="add-form" aria-labelledby="budget-heading">
+            <h2 id="budget-heading">{{ _('Monthly budget') }}</h2>
+            <form method="post" action="{{ url_for('save_monthly_budget') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-grid">
+                    <label class="form-field">
+                        {{ _('Month') }}
+                        <input name="month" type="month" value="{{ selected_month }}" required>
+                    </label>
+                    <label class="form-field">
+                        {{ _('Monthly amount in EUR') }}
+                        <input name="amount" type="number" min="0" max="21474836.47" step="0.01"
+                            value="{% if budget %}{{ '%.2f'|format(budget['amount_cents'] / 100) }}{% endif %}" required>
+                    </label>
+                    <button class="primary-button" type="submit">{{ _('Save budget') }}</button>
+                </div>
+            </form>
+
+            {% if budget %}
+            <div class="budget-summary">
+                <p>{{ _('Budget') }}: <strong>{{ format_currency(budget['amount_cents'] / 100, budget['currency']) }}</strong></p>
+                <p>{{ _('Planned purchases') }}: <strong>{{ format_currency(spending_plan['planned_cents'] / 100, budget['currency']) }}</strong></p>
+                <p>{{ _('Remaining') }}: <strong>{{ format_currency(spending_plan['remaining_cents'] / 100, budget['currency']) }}</strong></p>
+
+                {% if spending_plan['included'] %}
+                <h3>{{ _('These items fit the budget') }}</h3>
+                <ul class="budget-list">
+                    {% for wish in spending_plan['included'] %}
+                    <li><span>{{ wish['name'] }}</span><span>{{ format_currency(wish['price_cents'] / 100, wish['currency']) }}</span></li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p>{{ _('No items fit this budget.') }}</p>
+                {% endif %}
+
+                {% if spending_plan['skipped'] %}
+                <h3>{{ _('Items skipped because they do not fit') }}</h3>
+                <ul class="budget-list">
+                    {% for wish in spending_plan['skipped'] %}
+                    <li><span>{{ wish['name'] }}</span><span>{{ format_currency(wish['price_cents'] / 100, wish['currency']) }}</span></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% else %}
+            <p>{{ _('Set a monthly budget to see what fits your wishlist.') }}</p>
+            {% endif %}
         </section>
 
         <section class="add-form" aria-labelledby="add-wish-heading">

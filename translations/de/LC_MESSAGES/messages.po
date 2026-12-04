@@ -278,3 +278,45 @@ msgstr "Gib Notizen mit höchstens 2.000 Zeichen ein."
 
 msgid "Product updated."
 msgstr "Produkt aktualisiert."
+
+msgid "Choose a valid month."
+msgstr "Wählen Sie einen gültigen Monat."
+
+msgid "Enter a valid monthly budget."
+msgstr "Geben Sie ein gültiges Monatsbudget ein."
+
+msgid "Monthly budget saved."
+msgstr "Monatsbudget gespeichert."
+
+msgid "Monthly budget"
+msgstr "Monatsbudget"
+
+msgid "Month"
+msgstr "Monat"
+
+msgid "Monthly amount in EUR"
+msgstr "Monatsbetrag in EUR"
+
+msgid "Save budget"
+msgstr "Budget speichern"
+
+msgid "Budget"
+msgstr "Budget"
+
+msgid "Planned purchases"
+msgstr "Geplante Käufe"
+
+msgid "Remaining"
+msgstr "Übrig"
+
+msgid "These items fit the budget"
+msgstr "Diese Artikel passen ins Budget"
+
+msgid "No items fit this budget."
+msgstr "Kein Artikel passt in dieses Budget."
+
+msgid "Items skipped because they do not fit"
+msgstr "Artikel, die nicht ins Budget passen"
+
+msgid "Set a monthly budget to see what fits your wishlist."
+msgstr "Lege ein Monatsbudget fest, um zu sehen, welche Wünsche hineinpassen."

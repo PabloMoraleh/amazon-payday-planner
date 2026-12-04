@@ -159,3 +159,33 @@ def mark_as_bought(client: Client, wish_id):
         .execute()
     )
     return bool(response.data)
+
+
+def get_budget(client: Client, user_id, month):
+    response = (
+        client.table("budgets")
+        .select("*")
+        .eq("user_id", user_id)
+        .eq("month", month)
+        .maybe_single()
+        .execute()
+    )
+    return response.data
+
+
+def save_budget(client: Client, user_id, month, amount_cents, currency="EUR"):
+    response = (
+        client.table("budgets")
+        .upsert(
+            {
+                "user_id": user_id,
+                "month": month,
+                "amount_cents": amount_cents,
+                "currency": currency,
+            },
+            on_conflict="user_id,month",
+        )
+        .select("*")
+        .execute()
+    )
+    return response.data[0] if response.data else None
