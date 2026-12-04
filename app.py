@@ -375,7 +375,8 @@ def create_app(test_config=None):
             flash(_("Enter a valid price."), "error")
             return redirect(url_for("wishes"))
 
-        if not price.is_finite() or price < 0 or price * 100 != price_cents:
+        if (not price.is_finite() or price < 0 or price * 100 != price_cents
+            or price_cents > 2_147_483_647):
             flash(_("Enter a price with up to two decimal places."), "error")
             return redirect(url_for("wishes"))
 
@@ -441,7 +442,8 @@ def create_app(test_config=None):
             flash(_("Enter a valid price."), "error")
             return redirect(url_for("wishes"))
 
-        if not price.is_finite() or price < 0 or price * 100 != price_cents:
+        if (not price.is_finite() or price < 0 or price * 100 != price_cents
+            or price_cents > 2_147_483_647):
             flash(_("Enter a price with up to two decimal places."), "error")
             return redirect(url_for("wishes"))
 
