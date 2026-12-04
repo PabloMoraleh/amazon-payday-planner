@@ -62,7 +62,7 @@ The code supports local development, tests and production configuration, but the
 - Development uses filesystem-backed sessions by default. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY` in the Codespace secret store before testing against the hosted project.
 - Tests use a fake Supabase client and should not contact the hosted project.
 - Production requires `APP_ENV=production`, `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SESSION_REDIS_URL`.
-- The current Supabase project is labelled `PRODUCTION` in its dashboard. Treat it as the only shared hosted environment until the environment plan is deliberately changed; do not use it for destructive tests or test credentials.
+- The current Supabase project is labelled `PRODUCTION` in its dashboard. Treat it as the only shared hosted environment until the environment plan is deliberately changed. Use disposable test accounts only; do not load real users or run destructive tests against it.
 - Set Supabase Auth site and redirect URLs only after the app has a stable HTTPS address.
 - Do not expose `.env`, session files, database files, service-role keys, database passwords or VAPID private keys.
 
