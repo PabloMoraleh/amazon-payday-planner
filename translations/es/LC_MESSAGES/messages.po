@@ -261,3 +261,21 @@ msgstr "No se pudieron desactivar los recordatorios. Inténtalo de nuevo."
 
 msgid "Choose a day from 1 to 5."
 msgstr "Elige un día del 1 al 5."
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit product"
+msgstr "Editar producto"
+
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+msgid "Notes"
+msgstr "Notas"
+
+msgid "Enter notes up to 2000 characters."
+msgstr "Introduce notas de hasta 2000 caracteres."
+
+msgid "Product updated."
+msgstr "Producto actualizado."

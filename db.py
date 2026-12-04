@@ -47,7 +47,7 @@ def get_wish(client: Client, wish_id):
     return response.data
 
 
-def update_wish(client: Client, wish_id, name, price_cents, priority, url, notes):
+def update_wish(client: Client, wish_id, name, price_cents, priority, url, notes, asin=None):
     response = (
         client.table("wishes")
         .update(
@@ -57,6 +57,7 @@ def update_wish(client: Client, wish_id, name, price_cents, priority, url, notes
                 "priority": priority,
                 "url": url,
                 "notes": notes,
+                "asin": asin,
             }
         )
         .eq("id", wish_id)

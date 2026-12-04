@@ -197,7 +197,8 @@
         }
 
         .form-field input,
-        .form-field select {
+        .form-field select,
+        .form-field textarea {
             width: 100%;
             min-height: 40px;
             padding: 8px 10px;
@@ -207,6 +208,10 @@
             color: #0f1111;
             font: inherit;
             font-weight: 400;
+        }
+
+        .form-field textarea {
+            resize: vertical;
         }
 
         .form-field-full {
@@ -248,6 +253,39 @@
             display: flex;
             justify-content: flex-end;
             gap: 8px;
+            grid-column: 1 / -1;
+        }
+
+        .edit-details {
+            grid-column: 1 / -1;
+        }
+
+        .edit-details summary {
+            display: inline-block;
+            list-style: none;
+            cursor: pointer;
+        }
+
+        .edit-details summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .edit-form {
+            margin-top: 12px;
+            padding: 18px;
+            border: 1px solid #d5d9d9;
+            border-radius: 6px;
+            background: #f7f8f8;
+        }
+
+        .edit-form h3 {
+            margin: 0 0 14px;
+            font-size: 17px;
+        }
+
+        .edit-buttons {
+            display: flex;
+            justify-content: flex-end;
             grid-column: 1 / -1;
         }
 
@@ -525,6 +563,10 @@
                         {{ _('Amazon Spain product link') }}
                         <input name="url" type="url" placeholder="https://www.amazon.es/dp/...">
                     </label>
+                    <label class="form-field form-field-full">
+                        {{ _('Notes') }}
+                        <textarea name="notes" rows="3" maxlength="2000"></textarea>
+                    </label>
                     <button class="primary-button" type="submit">{{ _('Add to wishlist') }}</button>
                 </div>
             </form>
@@ -559,6 +601,45 @@
                             {{ format_currency(wish["price_cents"] / 100, wish["currency"]) }}
                             <small>{{ _('Estimated price') }}</small>
                 </div>
+
+                <details class="edit-details">
+                    <summary class="secondary-button">{{ _('Edit') }}</summary>
+                    <section class="edit-form">
+                        <h3>{{ _('Edit product') }}</h3>
+                        <form method="post" action="{{ url_for('wish_edit', wish_id=wish['id']) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="form-grid">
+                                <label class="form-field">
+                                    {{ _('Product name') }}
+                                    <input name="name" type="text" maxlength="200" required value="{{ wish['name'] }}">
+                                </label>
+                                <label class="form-field">
+                                    {{ _('Estimated price in EUR') }}
+                                    <input name="price" type="number" min="0" step="0.01" required value="{{ '%.2f'|format(wish['price_cents'] / 100) }}">
+                                </label>
+                                <label class="form-field">
+                                    {{ _('Priority') }}
+                                    <select name="priority">
+                                        {% for priority in range(1, 4) %}
+                                        <option value="{{ priority }}" {% if wish['priority'] == priority %}selected{% endif %}>{{ _('Priority %(priority)s', priority=priority) }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                <label class="form-field form-field-full">
+                                    {{ _('Amazon Spain product link') }}
+                                    <input name="url" type="url" value="{{ wish['url'] or '' }}" placeholder="https://www.amazon.es/dp/...">
+                                </label>
+                                <label class="form-field form-field-full">
+                                    {{ _('Notes') }}
+                                    <textarea name="notes" rows="3" maxlength="2000">{{ wish['notes'] or '' }}</textarea>
+                                </label>
+                                <div class="edit-buttons">
+                                    <button class="primary-button" type="submit">{{ _('Save changes') }}</button>
+                                </div>
+                            </div>
+                        </form>
+                    </section>
+                </details>
 
                 <div class="wish-actions">
                     <form method="post" action="{{ url_for('wish_bought', wish_id=wish['id']) }}">
