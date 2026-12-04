@@ -260,3 +260,21 @@ msgstr "Erinnerungen konnten nicht deaktiviert werden. Bitte versuche es erneut.
 
 msgid "Choose a day from 1 to 5."
 msgstr "Wähle einen Tag zwischen dem 1. und 5."
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Edit product"
+msgstr "Produkt bearbeiten"
+
+msgid "Save changes"
+msgstr "Änderungen speichern"
+
+msgid "Notes"
+msgstr "Notizen"
+
+msgid "Enter notes up to 2000 characters."
+msgstr "Gib Notizen mit höchstens 2.000 Zeichen ein."
+
+msgid "Product updated."
+msgstr "Produkt aktualisiert."

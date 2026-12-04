@@ -39,6 +39,7 @@ from db import (
     mark_as_bought,
     save_notification_preferences,
     save_push_subscription,
+    update_wish,
 )
 
 
@@ -361,6 +362,7 @@ def create_app(test_config=None):
         price_text = request.form.get("price", "").strip().replace(",", ".")
         priority_text = request.form.get("priority", "2")
         product_url = request.form.get("url", "").strip()
+        notes = request.form.get("notes", "").strip()
 
         if not name or len(name) > 200:
             flash(_("Enter a product name up to 200 characters long."), "error")
@@ -390,6 +392,10 @@ def create_app(test_config=None):
             flash(_("Enter a valid Amazon Spain product link."), "error")
             return redirect(url_for("wishes"))
 
+        if len(notes) > 2000:
+            flash(_("Enter notes up to 2000 characters."), "error")
+            return redirect(url_for("wishes"))
+
         try:
             add_wish(
                 g.supabase,
@@ -398,12 +404,82 @@ def create_app(test_config=None):
                 priority=priority,
                 url=product_url or None,
                 asin=_extract_asin(product_url),
+                notes=notes or None,
             )
         except Exception:
             current_app.logger.exception("Could not create wish")
             abort(503)
 
         flash(_("Product added to your wishlist."), "success")
+        return redirect(url_for("wishes"))
+
+    @app.post("/wishes/<int:wish_id>/edit")
+    @login_required
+    def wish_edit(wish_id):
+        try:
+            wish = get_wish(g.supabase, wish_id)
+        except Exception:
+            current_app.logger.exception("Could not load wish for editing")
+            abort(503)
+        if wish is None or wish.get("status") != "wanted":
+            abort(404)
+
+        name = request.form.get("name", "").strip()
+        price_text = request.form.get("price", "").strip().replace(",", ".")
+        priority_text = request.form.get("priority", "2")
+        product_url = request.form.get("url", "").strip()
+        notes = request.form.get("notes", "").strip()
+
+        if not name or len(name) > 200:
+            flash(_("Enter a product name up to 200 characters long."), "error")
+            return redirect(url_for("wishes"))
+
+        try:
+            price = Decimal(price_text)
+            price_cents = int(price * 100)
+        except (InvalidOperation, ValueError, OverflowError):
+            flash(_("Enter a valid price."), "error")
+            return redirect(url_for("wishes"))
+
+        if not price.is_finite() or price < 0 or price * 100 != price_cents:
+            flash(_("Enter a price with up to two decimal places."), "error")
+            return redirect(url_for("wishes"))
+
+        try:
+            priority = int(priority_text)
+        except ValueError:
+            priority = 0
+
+        if priority not in {1, 2, 3}:
+            flash(_("Choose a priority from 1 to 3."), "error")
+            return redirect(url_for("wishes"))
+
+        if product_url and not _is_amazon_es_url(product_url):
+            flash(_("Enter a valid Amazon Spain product link."), "error")
+            return redirect(url_for("wishes"))
+
+        if len(notes) > 2000:
+            flash(_("Enter notes up to 2000 characters."), "error")
+            return redirect(url_for("wishes"))
+
+        try:
+            updated = update_wish(
+                g.supabase,
+                wish_id,
+                name,
+                price_cents,
+                priority,
+                product_url or None,
+                notes or None,
+                asin=_extract_asin(product_url),
+            )
+        except Exception:
+            current_app.logger.exception("Could not update wish")
+            abort(503)
+        if not updated:
+            abort(404)
+
+        flash(_("Product updated."), "success")
         return redirect(url_for("wishes"))
 
     @app.post("/wishes/<int:wish_id>/bought")

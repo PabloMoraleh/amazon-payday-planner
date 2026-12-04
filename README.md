@@ -2,7 +2,7 @@
 
 > *Not affiliated with or endorsed by Amazon.* Rank what you want to buy and see what your next payday can afford.
 
-**Status:** 🚧 Work in progress. Account flows, the first Supabase schema, and basic wishlist management are implemented; the database migration still needs to be applied to each Supabase environment.
+**Status:** 🚧 Work in progress. Account flows, the Supabase schema and wishlist management are implemented. The current hosted Supabase project has all checked-in migrations applied.
 
 ## Why this exists
 
@@ -64,7 +64,8 @@ The `Jenkinsfile` installs dependencies, compiles translations and runs tests. C
 
 - [x] **Phase 1 foundation:** Flask email/password auth, Supabase schema and per-user row-level security
 - [x] **Phase 1:** add wishes, remove them, and mark them as bought
-- [ ] **Phase 1:** edit wishes and add the product search integration
+- [x] **Phase 1:** edit wishes
+- [ ] **Phase 1:** add product search and images after Amazon Creators API access is approved
 - [ ] **Phase 2:** budget logic with tests
 - [ ] **Phase 3:** finish translations across the complete interface (English, Spanish, French and German)
 - [ ] **Phase 4:** separate hosted environments and Jenkins deployment stages

@@ -261,3 +261,21 @@ msgstr "Impossible de désactiver les rappels. Veuillez réessayer."
 
 msgid "Choose a day from 1 to 5."
 msgstr "Choisissez un jour entre le 1 et le 5."
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Edit product"
+msgstr "Modifier le produit"
+
+msgid "Save changes"
+msgstr "Enregistrer les modifications"
+
+msgid "Notes"
+msgstr "Notes"
+
+msgid "Enter notes up to 2000 characters."
+msgstr "Saisissez des notes de 2 000 caractères maximum."
+
+msgid "Product updated."
+msgstr "Produit mis à jour."
