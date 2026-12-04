@@ -27,7 +27,7 @@ PRs #7 through #15 are merged into `main`.
 
 The existing project is on the Free plan. In the Supabase dashboard its `main` branch is labelled `PRODUCTION`. It is currently the only hosted project; no separate development or test projects have been created.
 
-On 2026-12-04 the public schema had no tables. The three checked-in migrations were applied together in the Supabase SQL Editor:
+On 2026-12-04 the public schema had no tables. The first three checked-in migrations were applied together in the Supabase SQL Editor:
 
 - `20261126000000_monthly_browser_notifications.sql`
 - `20261126184457_add_user_owned_wishes.sql`
