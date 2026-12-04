@@ -9,75 +9,89 @@ Repository: https://github.com/PabloMoraleh/amazon-payday-planner
 - The interface supports English, Spanish, French and German.
 - Payday reminders are postponed. Do not require a user to disclose their payday just to use the app.
 - The owner is learning software development and wants to understand the code. Conversation is in Spanish; source code, comments, branch names, commits and docs are in English.
-
-## Current architecture
-
-- Python and Flask web app.
-- Supabase Auth for accounts; Supabase Postgres for shared, persistent data.
-- PostgreSQL row-level security isolates each user's wishes, price history and budgets.
-- Flask-Session stores Supabase tokens server-side. Development uses a local filesystem cache; deployed environments require Redis.
-- Flask-Babel handles interface translations.
-- Jenkins runs automated checks through the repository's `Jenkinsfile`.
+- Stay on the existing no-cost Supabase project for now. Consider separate hosted environments after Amazon Associates acceptance and when there is a clear need.
 
 ## Current implementation state
 
-The `feature/auth` branch contains the account and database foundation. The open PR #7 has not been merged. The `feature/wish-management` branch builds on that foundation with:
+PRs #7 through #15 are merged into `main`.
 
-- Email/password sign-up, sign-in and sign-out routes.
-- CSRF protection and server-side sessions with secure cookie settings.
-- A Supabase migration for user-owned tables and RLS policies.
-- A protected wishlist listing page, add form, and remove/mark-bought actions.
-- Manual Amazon Spain product links; automatic Amazon product search and images are not implemented.
-- English, Spanish, French and German strings for the account and wishlist pages.
-- Jenkins test pipeline and automated tests using a fake Supabase client.
+- Flask email/password sign-up, sign-in and sign-out, CSRF protection, secure server-side sessions and language selection.
+- Wishlist listing and add, remove and mark-as-bought actions. Editing wishes is not implemented yet.
+- Supabase-backed user data with row-level security for wishes, budgets, price history and reminder settings.
+- Monthly opt-in browser push reminders, scheduled during the first seven days of each month. Push endpoint validation and restricted database grants are included.
+- English, Spanish, French and German strings for the current account and wishlist screens.
+- Jenkinsfile includes dependency setup, translation compilation, tests and a scheduled reminder stage. Jenkins itself is not connected or configured yet.
+- Product links are entered manually. Amazon product search and images are not implemented; wait for Amazon Associates acceptance and approved Amazon Creators API access.
 
-The migration has **not** been applied to any hosted Supabase project. The Supabase project URL and publishable key have not been configured in this checkout. Do not ask for or use a service-role key or database password in the web app.
+## Hosted Supabase status
 
-The repository copy used in this Codex chat is separate from the user's GitHub Codespace. Keep the branch workflow in the repo: review changes, push the feature branch, open a PR, then merge after approval. Never include `.env`, local session files or database files.
+The existing project is on the Free plan. In the Supabase dashboard its `main` branch is labelled `PRODUCTION`. It is currently the only hosted project; no separate development or test projects have been created.
+
+On 2026-12-04 the public schema had no tables. The three checked-in migrations were applied together in the Supabase SQL Editor:
+
+- `20261126000000_monthly_browser_notifications.sql`
+- `20261126184457_add_user_owned_wishes.sql`
+- `20261126210000_restrict_public_api_grants.sql`
+
+The project now has `wishes`, `budgets`, `price_history`, `notification_preferences` and `push_subscriptions`. RLS is enabled, with 14 policies scoped to authenticated users. The timestamp trigger for wishes is present. A Supabase dashboard event trigger also enables RLS automatically for future tables in `public`.
+
+The SQL Editor reported success, and the Tables and Policies pages showed the new schema and policies. No SQLite records were imported as part of this setup. The Flask app has not yet been verified against this hosted project, and the real sign-up, email confirmation and sign-in flow still need to be checked.
+
+Important migration detail: applying SQL in the dashboard did not register the three versions in Supabase's migration history. The Migrations page still shows no migrations applied. Reconcile the remote migration history before running `supabase db push` or applying another migration, so the CLI does not try to recreate existing objects. The dashboard-created automatic-RLS event trigger is not yet represented in a checked-in migration.
+
+Do not put a Supabase service-role key or database password in the web app. The Flask app should use only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for its Supabase client.
 
 ## Important files
 
-- `app.py`: Flask app, auth routes, locale selection and protected page.
-- `db.py`: Supabase-backed wish data operations.
+- `app.py`: Flask app, account routes, locale selection, wishlist and reminder routes.
+- `db.py`: Supabase-backed wishlist and reminder data operations.
 - `supabase/config.jsonc`: local Supabase CLI configuration.
-- `supabase/migrations/`: versioned database schema and RLS policies.
-- `templates/auth.html`, `templates/wishes.html`: account and wishlist screens.
+- `supabase/migrations/`: versioned database schema and security grants.
+- `supabase/tests/database/security_rls_test.sql`: database permission and row-isolation checks.
+- `scripts/send_monthly_notifications.py`: monthly browser reminder worker.
+- `templates/`: account and wishlist screens.
 - `translations/`: gettext catalogs for Spanish, French and German; English is the source language.
-- `tests/`: tests that do not connect to a hosted Supabase project.
-- `Jenkinsfile`: dependency setup, translation compilation and test execution.
+- `tests/`: automated application tests using a fake Supabase client.
+- `Jenkinsfile`: CI checks and the scheduled reminder stage.
 - `.env.example`: local variable names with placeholders only.
 
-## Environments and deployment
+## Environments, secrets and deployment
 
-The code distinguishes local development, automated tests and production configuration. The actual hosted development/test/production projects and deployment stages still need to be set up. Use separate Supabase projects and secrets per environment; do not point test credentials at production. Production startup requires `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SESSION_REDIS_URL`.
+The code supports local development, tests and production configuration, but the hosted environments and deployments are not separated yet.
 
-Jenkins currently runs tests only. Connect a Jenkins Multibranch Pipeline to this GitHub repository so it discovers the `Jenkinsfile`; configure the GitHub webhook and Jenkins credentials in Jenkins itself. Deployment stages must wait until the hosting provider and environments are selected.
+- Development uses filesystem-backed sessions by default. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY` in the Codespace secret store before testing against the hosted project.
+- Tests use a fake Supabase client and should not contact the hosted project.
+- Production requires `APP_ENV=production`, `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SESSION_REDIS_URL`.
+- The current Supabase project is labelled `PRODUCTION` in its dashboard. Treat it as the only shared hosted environment until the environment plan is deliberately changed; do not use it for destructive tests or test credentials.
+- Set Supabase Auth site and redirect URLs only after the app has a stable HTTPS address.
+- Do not expose `.env`, session files, database files, service-role keys, database passwords or VAPID private keys.
+
+Jenkins currently has only a repository `Jenkinsfile`; the Jenkins service, Multibranch Pipeline, webhook and credentials have not been configured. Deployment stages and separate test/production projects are postponed to avoid added costs until there is a reason to create them.
 
 ## Next work
 
-1. Configure a separate Supabase development project and apply the checked-in migration there.
-2. Set the development `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SECRET_KEY` in the Codespace secret store; test account confirmation and sign-in against that project.
-3. Add editing for existing wishes; retain RLS on every request.
-4. Publish a working public development version, then submit its URL for Amazon Associates review.
-5. Request Amazon Creators API access if the site is accepted and qualifies; add product search/images only through the approved API.
-6. Connect Jenkins as a Multibranch Pipeline and confirm pull-request checks run.
-7. Create separate test and production Supabase projects, choose a hosting provider, then add deployment stages and their secrets.
-8. Complete translations for later screens as they are added.
+1. Reconcile the hosted migration history with the three migrations already applied. Add the dashboard-created automatic-RLS event trigger to a versioned migration, or document and reproduce it through the chosen migration workflow. Do not run `supabase db push` until this is resolved.
+2. Configure the Codespace with the hosted project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY`. Never use the service-role key in Flask.
+3. Run the app and verify sign-up, email confirmation, sign-in and sign-out against hosted Supabase. Then verify that two test users cannot read or change each other's wishes.
+4. Continue wishlist work with editing existing wishes, then implement and test the budget plan.
+5. Publish a stable HTTPS preview and submit the active site for Amazon Associates review. Add product search and images only after approved Amazon Creators API access.
+6. Configure Jenkins only when requested. Before enabling the monthly reminder job, set its protected credentials in Jenkins and verify the worker against a non-production setup.
+7. Revisit separate development, test and production projects after Amazon Associates acceptance or when deployment needs justify the additional environment setup.
 
 ## Development notes
 
 - Money is stored as integer cents; priorities are 1 (highest) through 3.
-- The old SQLite database is local-only and is not migrated automatically. Existing sample rows will need an explicit import if they should be kept.
-- Supabase CLI v3 targets local resources by default. Use `--remote` explicitly for hosted targets and review every hosted change before applying it. Never run a migration against production during development.
+- The old SQLite database is local-only and is not migrated automatically. Import existing sample data only through a deliberate, reviewed migration.
+- Never point destructive tests at the hosted project. Use a local Supabase stack or a dedicated test project.
+- Use the Supabase CLI migration workflow after reconciling the manually applied hosted migrations. Explicitly confirm the target before any remote migration.
 - To extract and compile translations, use `pybabel extract`, `pybabel update` and `pybabel compile` with `babel.cfg` from the repository root.
 - Run automated tests with `.venv/bin/python -m pytest -q` (or `python -m pytest -q` in the Codespace virtual environment).
 
 ## Monthly browser reminders
 
 - Users can opt in to one browser push reminder each month while they have pending wishes.
-- The preferred day is configurable from the 1st through the 5th; the scheduled job runs during the first 7 calendar days to account for time-zone differences.
-- The browser app needs `VAPID_PUBLIC_KEY`. Keep the private key and Supabase service-role key out of the web app and store them as protected Jenkins credentials.
-- The Jenkins multibranch pipeline uses credential IDs `prod-supabase-url`, `prod-supabase-service-role-key`, `vapid-private-key` and `vapid-subject` for the scheduled reminder stage.
-- Apply the new migration to each Supabase environment before enabling the feature. The web app must be served over HTTPS for browser push.
-- Reminder text is generic and does not expose product names on the lock screen. The reminder stops after the user marks or removes all pending wishes.
-
+- The preferred reminder day is configurable from the 1st through the 5th; the scheduled job runs during the first seven calendar days to account for time-zone differences.
+- The reminder text is generic and does not expose product names on the lock screen. It stops after the user marks or removes all pending wishes.
+- The browser app needs `VAPID_PUBLIC_KEY`. Keep the VAPID private key and Supabase service-role key out of the web app; store them as protected Jenkins credentials if and when Jenkins is configured.
+- The Jenkins reminder stage references credential IDs `prod-supabase-url`, `prod-supabase-service-role-key`, `vapid-private-key` and `vapid-subject`. Do not enable that stage until those credentials and the intended environment are verified.
+- Apply and track the reminder migration in each future Supabase environment before enabling reminders there. Browser push requires HTTPS.
