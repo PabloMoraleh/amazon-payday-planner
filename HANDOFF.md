@@ -27,17 +27,17 @@ PRs #7 through #15 are merged into `main`.
 
 The existing project is on the Free plan. In the Supabase dashboard its `main` branch is labelled `PRODUCTION`. It is currently the only hosted project; no separate development or test projects have been created.
 
-On 2026-12-04 the public schema had no tables. The three checked-in migrations were applied together in the Supabase SQL Editor:
+On 2026-12-04 the public schema had no tables. The first three checked-in migrations were applied together in the Supabase SQL Editor:
 
 - `20261126000000_monthly_browser_notifications.sql`
 - `20261126184457_add_user_owned_wishes.sql`
 - `20261126210000_restrict_public_api_grants.sql`
 
-The project now has `wishes`, `budgets`, `price_history`, `notification_preferences` and `push_subscriptions`. RLS is enabled, with 14 policies scoped to authenticated users. The timestamp trigger for wishes is present. A Supabase dashboard event trigger also enables RLS automatically for future tables in `public`.
+The project now has `wishes`, `budgets`, `price_history`, `notification_preferences` and `push_subscriptions`. RLS is enabled, with 14 policies scoped to authenticated users. The timestamp trigger for wishes is present. The dashboard event trigger `ensure_rls` is now captured in `20261204190000_enable_rls_on_new_public_tables.sql`; the migration is in this PR and still needs to be applied through the CLI.
 
 The SQL Editor reported success, and the Tables and Policies pages showed the new schema and policies. No SQLite records were imported as part of this setup. The Flask app has not yet been verified against this hosted project, and the real sign-up, email confirmation and sign-in flow still need to be checked.
 
-Important migration detail: applying SQL in the dashboard did not register the three versions in Supabase's migration history. The Migrations page still shows no migrations applied. Reconcile the remote migration history before running `supabase db push` or applying another migration, so the CLI does not try to recreate existing objects. The dashboard-created automatic-RLS event trigger is not yet represented in a checked-in migration.
+Important migration detail: applying SQL in the dashboard did not register the first three versions in Supabase's migration history. The Migrations page still shows no migrations applied. Reconcile those three versions before running `supabase db push`; otherwise the CLI may try to recreate existing tables. The new automatic-RLS migration is intentionally left pending so the CLI can apply and record it.
 
 Do not put a Supabase service-role key or database password in the web app. The Flask app should use only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for its Supabase client.
 
@@ -70,7 +70,7 @@ Jenkins currently has only a repository `Jenkinsfile`; the Jenkins service, Mult
 
 ## Next work
 
-1. Reconcile the hosted migration history with the three migrations already applied. Add the dashboard-created automatic-RLS event trigger to a versioned migration, or document and reproduce it through the chosen migration workflow. Do not run `supabase db push` until this is resolved.
+1. After this PR is merged, sync the Codespace with `main`. Inspect the remote history with `supabase migration list --remote=pxnisvelafvnycxvisoi`. Mark only the three migrations already run in SQL Editor as applied using `supabase migration repair <version> --status applied --remote=pxnisvelafvnycxvisoi`, once per version. Then run `supabase db push --remote=pxnisvelafvnycxvisoi` to apply and record `20261204190000_enable_rls_on_new_public_tables.sql`; verify with `supabase migration list --remote=pxnisvelafvnycxvisoi`. The CLI may ask for the database password: type it in the Codespace terminal prompt only, never into chat or source files.
 2. Configure the Codespace with the hosted project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY`. Never use the service-role key in Flask.
 3. Run the app and verify sign-up, email confirmation, sign-in and sign-out against hosted Supabase. Then verify that two test users cannot read or change each other's wishes.
 4. Continue wishlist work with editing existing wishes, then implement and test the budget plan.
@@ -83,7 +83,7 @@ Jenkins currently has only a repository `Jenkinsfile`; the Jenkins service, Mult
 - Money is stored as integer cents; priorities are 1 (highest) through 3.
 - The old SQLite database is local-only and is not migrated automatically. Import existing sample data only through a deliberate, reviewed migration.
 - Never point destructive tests at the hosted project. Use a local Supabase stack or a dedicated test project.
-- Use the Supabase CLI migration workflow after reconciling the manually applied hosted migrations. Explicitly confirm the target before any remote migration.
+- Use Supabase CLI v3 with an explicit `--remote=pxnisvelafvnycxvisoi` target for this hosted project. The migration repair command updates only migration history; it does not rerun SQL. Never use `db reset` against this hosted project.
 - To extract and compile translations, use `pybabel extract`, `pybabel update` and `pybabel compile` with `babel.cfg` from the repository root.
 - Run automated tests with `.venv/bin/python -m pytest -q` (or `python -m pytest -q` in the Codespace virtual environment).
 
