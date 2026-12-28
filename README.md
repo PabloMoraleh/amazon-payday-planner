@@ -66,7 +66,7 @@ The `Jenkinsfile` installs dependencies, compiles translations and runs tests. C
 - [x] **Phase 1:** add wishes, remove them, and mark them as bought
 - [x] **Phase 1:** edit wishes
 - [ ] **Phase 1:** add product search and images after Amazon Creators API access is approved
-- [ ] **Phase 2:** budget logic with tests
+- [x] **Phase 2:** budget logic with tests
 - [ ] **Phase 3:** finish translations across the complete interface (English, Spanish, French and German)
 - [ ] **Phase 4:** separate hosted environments and Jenkins deployment stages
 - [ ] **Later:** payday reminders, a "cooling-off" period for new wishes, monthly spending history
