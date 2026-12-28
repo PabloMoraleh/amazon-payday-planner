@@ -13,7 +13,7 @@ Repository: https://github.com/PabloMoraleh/amazon-payday-planner
 
 ## Current implementation state
 
-PRs #7 through #20 are merged into `main`.
+PRs #7 through #22 are merged into `main`.
 
 - Flask email/password sign-up, sign-in and sign-out, CSRF protection, secure server-side sessions and language selection.
 - Wishlist listing and add, edit, remove and mark-as-bought actions.
@@ -44,6 +44,8 @@ Do not put a Supabase service-role key or database password in the web app. The 
 
 ## Important files
 
+- `AGENTS.md`: instructions for AI assistants. `CLAUDE.md` imports it.
+- `Dockerfile` and `DEPLOYMENT.md`: how to publish the app.
 - `app.py`: Flask app, account routes, locale selection, wishlist and reminder routes.
 - `db.py`: Supabase-backed wishlist and reminder data operations.
 - `supabase/config.jsonc`: local Supabase CLI configuration.
