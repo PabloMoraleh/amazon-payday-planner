@@ -28,7 +28,7 @@ class FakeAuth:
         return SimpleNamespace(session=auth_session, user=user)
 
     def set_session(self, access_token, refresh_token):
-        self.current_user_id = access_token.partition(":")[2].removeprefix("user-")
+        self.current_user_id = access_token.partition(":")[2]
         self.current_session = SimpleNamespace(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -43,8 +43,11 @@ class FakeAuth:
 
 
 class FakeQuery:
-    def __init__(self, client):
+    def __init__(self, client, table_name):
         self.client = client
+        self.table_name = table_name
+        self.rows = client.database.setdefault(table_name, [])
+        self.conflict_keys = []
         self.filters = {}
         self.operation = "select"
         self.values = None
@@ -70,6 +73,12 @@ class FakeQuery:
         self.values = values
         return self
 
+    def upsert(self, values, on_conflict):
+        self.operation = "upsert"
+        self.values = values
+        self.conflict_keys = on_conflict.split(",")
+        return self
+
     def delete(self):
         self.operation = "delete"
         return self
@@ -81,18 +90,33 @@ class FakeQuery:
     def execute(self):
         if self.operation == "insert":
             wish = {
-                "id": len(self.client.wishes) + 1,
+                "id": len(self.rows) + 1,
                 "user_id": self.client.auth.current_user_id,
                 "currency": "EUR",
                 "status": "wanted",
                 **self.values,
             }
-            self.client.wishes.append(wish)
+            self.rows.append(wish)
             return SimpleNamespace(data=[{"id": wish["id"]}])
+
+        if self.operation == "upsert":
+            row = next(
+                (
+                    row
+                    for row in self.rows
+                    if all(row.get(key) == self.values[key] for key in self.conflict_keys)
+                ),
+                None,
+            )
+            if row is None:
+                row = {}
+                self.rows.append(row)
+            row.update(self.values)
+            return SimpleNamespace(data=[row.copy()])
 
         rows = [
             wish
-            for wish in self.client.wishes
+            for wish in self.rows
             if wish.get("user_id") == self.client.auth.current_user_id
             and all(wish.get(key) == value for key, value in self.filters.items())
         ]
@@ -100,9 +124,10 @@ class FakeQuery:
             for wish in rows:
                 wish.update(self.values)
         elif self.operation == "delete":
-            self.client.wishes[:] = [wish for wish in self.client.wishes if wish not in rows]
+            self.rows[:] = [wish for wish in self.rows if wish not in rows]
         if self.single:
-            return SimpleNamespace(data=rows[0] if rows else None)
+            # Like postgrest: maybe_single() returns None, not a response, for no rows.
+            return SimpleNamespace(data=rows[0]) if rows else None
         return SimpleNamespace(data=[{"id": wish["id"]} for wish in rows] if self.operation != "select" else rows)
 
 
@@ -115,8 +140,8 @@ class FakeClient:
     def wishes(self):
         return self.database["wishes"]
 
-    def table(self, _table_name):
-        return FakeQuery(self)
+    def table(self, table_name):
+        return FakeQuery(self, table_name)
 
 
 @pytest.fixture

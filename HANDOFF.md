@@ -13,10 +13,11 @@ Repository: https://github.com/PabloMoraleh/amazon-payday-planner
 
 ## Current implementation state
 
-PRs #7 through #15 are merged into `main`.
+PRs #7 through #20 are merged into `main`.
 
 - Flask email/password sign-up, sign-in and sign-out, CSRF protection, secure server-side sessions and language selection.
 - Wishlist listing and add, edit, remove and mark-as-bought actions.
+- Monthly budget with a priority-ordered spending plan.
 - Supabase-backed user data with row-level security for wishes, budgets, price history and reminder settings.
 - Monthly opt-in browser push reminders, scheduled during the first seven days of each month. Push endpoint validation and restricted database grants are included.
 - English, Spanish, French and German strings for the current account and wishlist screens.
@@ -35,7 +36,7 @@ On 2026-12-04 the public schema had no tables. The first three checked-in migrat
 
 The project now has `wishes`, `budgets`, `price_history`, `notification_preferences` and `push_subscriptions`. RLS is enabled, with 14 policies scoped to authenticated users. The timestamp trigger for wishes is present. The dashboard event trigger is captured in the checked-in migration. On 2026-12-04 the three migrations applied through the SQL Editor were registered with the CLI, and the CLI applied the fourth migration. The migration list command confirmed that all four local and remote timestamps match.
 
-The SQL Editor reported success, and the Tables and Policies pages showed the new schema and policies. No SQLite records were imported as part of this setup. The Flask app has not yet been verified against this hosted project, and the real sign-up, email confirmation and sign-in flow still need to be checked.
+The SQL Editor reported success, and the Tables and Policies pages showed the new schema and policies. No SQLite records were imported as part of this setup. The Flask app has not yet been verified against this hosted project, and the real sign-up, email confirmation and sign-in flow still need to be checked. The app has been walked through with the real Supabase client library against a local stand-in server, which is not a substitute for that check.
 
 The Supabase CLI migration history is synchronized for the current hosted project. Apply all checked-in migrations to any future development or test project before using it.
 
@@ -70,27 +71,18 @@ Jenkins currently has only a repository `Jenkinsfile`; the Jenkins service, Mult
 
 ## Next work
 
-1. Review and merge the wishlist editing change on branch feature/edit-wishes.
-2. Add Amazon product search and images only after approved Amazon Creators API access.
-3. Configure the Codespace with the hosted project's SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and a strong SECRET_KEY. Never use the service-role key in Flask.
-4. Run the app and verify sign-up, email confirmation, sign-in and sign-out against hosted Supabase. Then verify that two test users cannot read or change each other's wishes.
-5. Continue with the monthly budget feature and its tests.
-6. Publish a stable HTTPS preview and submit the active site for Amazon Associates review.
-7. Configure Jenkins only when requested. Before enabling the monthly reminder job, set its protected credentials in Jenkins and verify the worker against a non-production setup.
-8. Revisit separate development, test and production projects after Amazon Associates acceptance or when deployment needs justify the additional environment setup.
-
-## Development notes1. After this PR is merged, sync the Codespace with `main`. Inspect the remote history with `supabase migration list --remote=pxnisvelafvnycxvisoi`. Mark only the three migrations already run in SQL Editor as applied using `supabase migration repair <version> --status applied --remote=pxnisvelafvnycxvisoi`, once per version. Then run `supabase db push --remote=pxnisvelafvnycxvisoi` to apply and record `20261204190000_enable_rls_on_new_public_tables.sql`; verify with `supabase migration list --remote=pxnisvelafvnycxvisoi`. The CLI may ask for the database password: type it in the Codespace terminal prompt only, never into chat or source files.
-2. Configure the Codespace with the hosted project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY`. Never use the service-role key in Flask.
-3. Run the app and verify sign-up, email confirmation, sign-in and sign-out against hosted Supabase. Then verify that two test users cannot read or change each other's wishes.
-4. Continue wishlist work with editing existing wishes, then implement and test the budget plan.
-5. Publish a stable HTTPS preview and submit the active site for Amazon Associates review. Add product search and images only after approved Amazon Creators API access.
-6. Configure Jenkins only when requested. Before enabling the monthly reminder job, set its protected credentials in Jenkins and verify the worker against a non-production setup.
-7. Revisit separate development, test and production projects after Amazon Associates acceptance or when deployment needs justify the additional environment setup.
+1. Configure the Codespace with the hosted project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY`. Never use the service-role key in Flask.
+2. Run the app and check sign-up and email confirmation by hand with two disposable accounts. Then run `python scripts/verify_hosted_setup.py`, which checks sign-in, sign-out and that one user cannot read or change the other's data.
+3. Publish a stable HTTPS preview and submit the active site for Amazon Associates review.
+4. Add Amazon product search and images only after approved Amazon Creators API access.
+5. Configure Jenkins only when requested. Before enabling the monthly reminder job, set its protected credentials in Jenkins and verify the worker against a non-production setup.
+6. Revisit separate development, test and production projects after Amazon Associates acceptance or when deployment needs justify the additional environment setup.
 
 ## Development notes
 
 - Money is stored as integer cents; priorities are 1 (highest) through 3.
 - The old SQLite database is local-only and is not migrated automatically. Import existing sample data only through a deliberate, reviewed migration.
+- `maybe_single().execute()` returns `None` when no row matches. The fake client in the tests does the same; keep it faithful to the real library.
 - Never point destructive tests at the hosted project. Use a local Supabase stack or a dedicated test project.
 - Use Supabase CLI v3 with an explicit `--remote=pxnisvelafvnycxvisoi` target for this hosted project. The migration repair command updates only migration history; it does not rerun SQL. Never use `db reset` against this hosted project.
 - To extract and compile translations, use `pybabel extract`, `pybabel update` and `pybabel compile` with `babel.cfg` from the repository root.

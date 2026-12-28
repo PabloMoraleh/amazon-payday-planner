@@ -5,6 +5,14 @@ from datetime import datetime, timezone
 from supabase import Client
 
 
+def _maybe_single_data(response):
+    """Return the row of a maybe_single() query, or None when nothing matched.
+
+    postgrest returns None instead of a response object when there are no rows.
+    """
+    return response.data if response else None
+
+
 def add_wish(client: Client, name, price_cents, priority=2, url=None, notes=None, asin=None):
     response = (
         client.table("wishes")
@@ -44,7 +52,7 @@ def get_wish(client: Client, wish_id):
         .maybe_single()
         .execute()
     )
-    return response.data
+    return _maybe_single_data(response)
 
 
 def update_wish(client: Client, wish_id, name, price_cents, priority, url, notes, asin=None):
@@ -87,7 +95,7 @@ def get_notification_preferences(client: Client, user_id):
         .maybe_single()
         .execute()
     )
-    return response.data or {
+    return _maybe_single_data(response) or {
         "user_id": user_id,
         "enabled": False,
         "reminder_day": 1,
@@ -170,7 +178,7 @@ def get_budget(client: Client, user_id, month):
         .maybe_single()
         .execute()
     )
-    return response.data
+    return _maybe_single_data(response)
 
 
 def save_budget(client: Client, user_id, month, amount_cents, currency="EUR"):
