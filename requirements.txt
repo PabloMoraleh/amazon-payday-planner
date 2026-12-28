@@ -50,3 +50,4 @@ Werkzeug==3.1.9
 WTForms==3.3.2
 yarl==1.25.1
 pywebpush==2.5.0
+gunicorn==27.0.1

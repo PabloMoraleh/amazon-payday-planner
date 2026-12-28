@@ -60,6 +60,8 @@ Apply the checked-in database migration to the matching Supabase project before 
 
 The `Jenkinsfile` installs dependencies, compiles translations and runs tests. Configure Jenkins with a Multibranch Pipeline and a GitHub webhook to run it for branches and pull requests. Deployment stages are intentionally not configured yet because the production hosting provider and the separate test/production Supabase projects have not been selected. Do not point test or development settings at the production project.
 
+To publish the app, follow [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Roadmap
 
 - [x] **Phase 1 foundation:** Flask email/password auth, Supabase schema and per-user row-level security
