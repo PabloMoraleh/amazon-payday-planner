@@ -73,7 +73,7 @@ Jenkins currently has only a repository `Jenkinsfile`; the Jenkins service, Mult
 
 1. Configure the Codespace with the hosted project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and a strong `SECRET_KEY`. Never use the service-role key in Flask.
 2. Run the app and check sign-up and email confirmation by hand with two disposable accounts. Then run `python scripts/verify_hosted_setup.py`, which checks sign-in, sign-out and that one user cannot read or change the other's data.
-3. Publish a stable HTTPS preview and submit the active site for Amazon Associates review.
+3. Choose a host and publish a stable HTTPS preview by following `DEPLOYMENT.md`, then submit the active site for Amazon Associates review.
 4. Add Amazon product search and images only after approved Amazon Creators API access.
 5. Configure Jenkins only when requested. Before enabling the monthly reminder job, set its protected credentials in Jenkins and verify the worker against a non-production setup.
 6. Revisit separate development, test and production projects after Amazon Associates acceptance or when deployment needs justify the additional environment setup.

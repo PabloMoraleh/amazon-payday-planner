@@ -25,6 +25,7 @@ from cachelib.file import FileSystemCache
 from flask_session import Session
 from flask_wtf.csrf import CSRFProtect
 from redis import Redis
+from werkzeug.middleware.proxy_fix import ProxyFix
 from supabase import Client, create_client
 
 from push_endpoints import is_supported_push_endpoint as _is_supported_push_endpoint
@@ -81,6 +82,7 @@ def create_app(test_config=None):
         SESSION_COOKIE_SECURE=app_env == "production",
         SESSION_COOKIE_SAMESITE="Lax",
         WTF_CSRF_ENABLED=True,
+        TRUSTED_PROXY_COUNT=int(os.environ.get("TRUSTED_PROXY_COUNT") or 0),
         BABEL_DEFAULT_LOCALE="en",
         BABEL_SUPPORTED_LOCALES=SUPPORTED_LOCALES,
     )
@@ -108,6 +110,12 @@ def create_app(test_config=None):
             app.config["SESSION_FILE_DIR"], threshold=500, mode=0o600
         )
 
+    # Behind a hosting provider's HTTPS proxy, trust its forwarded scheme and
+    # client address. Leave at 0 when clients connect to the app directly.
+    proxy_count = app.config["TRUSTED_PROXY_COUNT"]
+    if proxy_count:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxy_count, x_proto=proxy_count)
+
     Session(app)
     csrf.init_app(app)
     babel.init_app(app, locale_selector=select_locale)
@@ -115,6 +123,11 @@ def create_app(test_config=None):
         format_currency=format_currency,
         get_locale=get_locale,
     )
+
+    @app.get("/healthz")
+    def health_check():
+        # For the hosting provider: the process is up. Does not contact Supabase.
+        return {"status": "ok"}
 
     @app.get("/")
     def home():
